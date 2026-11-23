@@ -56,7 +56,7 @@ export default async function MyTasksPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="US-04 · Workspace Analyst"
+        eyebrow="Workspace Analyst"
         title="Tugas Saya"
         description="Pantau seluruh riset yang ditugaskan kepada Anda sebagai Primary maupun Backup Analyst."
         actions={

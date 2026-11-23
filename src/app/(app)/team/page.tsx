@@ -33,7 +33,7 @@ export default async function TeamPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="PBI-11 · Ketersediaan anggota"
+        eyebrow="Ketersediaan anggota"
         title="Tim & Ketersediaan"
         description="Kelola status ketersediaan Analyst dan pantau beban kerja aktif sebelum menetapkan penugasan baru."
         actions={
