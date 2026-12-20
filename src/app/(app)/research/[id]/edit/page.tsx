@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { ResearchForm } from "@/components/research/research-form";
 import { PageHeader } from "@/components/shared/page-header";
 import { toDateInputValue } from "@/lib/dates";
-import { requireManagerPage } from "@/server/auth/session";
+import { requireLeadershipPage } from "@/server/auth/session";
 import { updateResearchTopicAction } from "@/server/actions/research.actions";
 import {
   getTopicById,
@@ -23,7 +23,7 @@ export default async function EditResearchPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireManagerPage();
+  await requireLeadershipPage();
   const { id } = await params;
 
   const [topic, categories, analysts] = await Promise.all([

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
 import { fieldErrorsFromZod, type ActionState } from "@/lib/result";
+import { isMarketingRole } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { updateUserAvailability } from "@/server/services/availability.service";
 import { availabilitySchema } from "@/server/validators/availability.schema";
@@ -14,6 +15,14 @@ export async function updateAvailabilityAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
+
+  if (isMarketingRole(user.role)) {
+    return {
+      ok: false,
+      message: "Role Marketing hanya dapat melihat data riset.",
+    };
+  }
+
   const parsed = availabilitySchema.safeParse({
     availability: String(formData.get("availability") ?? ""),
     availabilityNote: String(formData.get("availabilityNote") ?? ""),

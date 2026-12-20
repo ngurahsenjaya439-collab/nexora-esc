@@ -25,9 +25,15 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FlashMessage } from "@/components/shared/flash-message";
 import { MetricCard } from "@/components/shared/metric-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { AVAILABILITY_META, type AvailabilityValue } from "@/lib/constants";
 import { formatDate } from "@/lib/dates";
+import {
+  isLeadershipRole,
+  isMarketingRole,
+  ROLE_LABELS,
+} from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import {
@@ -107,28 +113,45 @@ export default async function DashboardPage({
   const user = await requireUser();
   const params = await searchParams;
   const data = await getDashboardData(user);
-  const isManager = user.role === "MANAGER";
+  const isLeadership = isLeadershipRole(user.role);
+  const isMarketing = isMarketingRole(user.role);
 
   const flash =
     params.denied === "1"
       ? {
           tone: "error" as const,
-          message: "Halaman tersebut hanya dapat diakses oleh Manager.",
+          message:
+            "Halaman tersebut hanya dapat diakses oleh Director atau Manager.",
         }
       : null;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={isManager ? "Manager workspace" : "Analyst workspace"}
+        eyebrow={
+          isLeadership
+            ? `${ROLE_LABELS[user.role]} workspace`
+            : isMarketing
+              ? "Marketing workspace"
+              : "Analyst workspace"
+        }
         title={`${greeting()}, ${user.name.split(" ")[0]}`}
         description={
-          isManager
+          isLeadership
             ? "Pantau portofolio riset, beban kerja analyst, dan topik yang perlu perhatian hari ini."
-            : "Lihat tugas yang ditugaskan kepada Anda dan pantau sisa waktu setiap riset."
+            : isMarketing
+              ? "Lihat ringkasan riset, dokumen hasil, dan status publikasi. Akses Anda bersifat lihat saja."
+              : "Lihat tugas yang ditugaskan kepada Anda dan pantau sisa waktu setiap riset."
+        }
+        badge={
+          isMarketing ? (
+            <Badge className="bg-amber-50 text-amber-700 ring-amber-200">
+              Marketing · Lihat saja
+            </Badge>
+          ) : undefined
         }
         actions={
-          isManager ? (
+          isLeadership ? (
             <Link
               href="/research/new"
               className={buttonClasses({ variant: "accent", size: "md" })}
@@ -150,7 +173,7 @@ export default async function DashboardPage({
 
       {flash ? <FlashMessage tone={flash.tone} message={flash.message} /> : null}
 
-      {isManager && data.metrics.pendingReview > 0 ? (
+      {isLeadership && data.metrics.pendingReview > 0 ? (
         <Link
           href="/research?status=IN_REVIEW"
           className="flex items-start gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-800 transition hover:bg-violet-100"
@@ -164,7 +187,7 @@ export default async function DashboardPage({
         </Link>
       ) : null}
 
-      {!isManager && data.myRevisionNeeded > 0 ? (
+      {!isLeadership && !isMarketing && data.myRevisionNeeded > 0 ? (
         <Link
           href="/my-tasks?status=REVISION_NEEDED"
           className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 transition hover:bg-amber-100"
@@ -172,7 +195,7 @@ export default async function DashboardPage({
           <RotateCcw className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <span className="flex-1">
             <strong>{data.myRevisionNeeded} tugas perlu revisi.</strong> Baca
-            catatan Manager lalu kirim ulang hasil perbaikan.
+            catatan pimpinan lalu kirim ulang hasil perbaikan.
           </span>
           <ArrowUpRight className="mt-0.5 size-4 shrink-0" />
         </Link>
@@ -219,7 +242,7 @@ export default async function DashboardPage({
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          {!isManager ? (
+          {!isLeadership && !isMarketing ? (
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                 <div className="flex items-center gap-2">
@@ -319,26 +342,28 @@ export default async function DashboardPage({
         </div>
 
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <UserCog className="size-4 text-emerald-600" />
-              <h2 className="text-sm font-semibold text-slate-900">
-                Ketersediaan Saya
-              </h2>
-            </div>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">
-              Perbarui status agar Manager dapat mengatur penugasan dengan tepat.
-            </p>
-            <div className="mt-3">
-              <AvailabilityForm
-                targetUserId={user.id}
-                initialAvailability={user.availability as AvailabilityValue}
-                initialNote={user.availabilityNote}
-              />
-            </div>
-          </section>
+          {!isMarketing ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2">
+                <UserCog className="size-4 text-emerald-600" />
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Ketersediaan Saya
+                </h2>
+              </div>
+              <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                Perbarui status agar Director atau Manager dapat mengatur penugasan dengan tepat.
+              </p>
+              <div className="mt-3">
+                <AvailabilityForm
+                  targetUserId={user.id}
+                  initialAvailability={user.availability as AvailabilityValue}
+                  initialNote={user.availabilityNote}
+                />
+              </div>
+            </section>
+          ) : null}
 
-          {isManager ? (
+          {isLeadership ? (
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                 <div className="flex items-center gap-2">
@@ -420,34 +445,36 @@ export default async function DashboardPage({
             </Link>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Cara kerja Sprint 2
-            </h2>
-            <ol className="mt-3 space-y-3 text-xs leading-5 text-slate-500">
-              <li className="flex gap-2.5">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
-                  1
-                </span>
-                Analyst memulai pengerjaan, melengkapi checklist DOD, lalu
-                mengirim hasil riset.
-              </li>
-              <li className="flex gap-2.5">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
-                  2
-                </span>
-                Manager meninjau submission dan memilih approve atau meminta
-                revisi terstruktur.
-              </li>
-              <li className="flex gap-2.5">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
-                  3
-                </span>
-                Revisi dikerjakan, dikirim ulang, lalu disetujui hingga topik
-                selesai.
-              </li>
-            </ol>
-          </section>
+          {!isMarketing ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Cara kerja Sprint 2
+              </h2>
+              <ol className="mt-3 space-y-3 text-xs leading-5 text-slate-500">
+                <li className="flex gap-2.5">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
+                    1
+                  </span>
+                  Analyst memulai pengerjaan, melengkapi checklist DOD, lalu
+                  mengirim hasil riset.
+                </li>
+                <li className="flex gap-2.5">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
+                    2
+                  </span>
+                  Director atau Manager meninjau submission dan memilih approve atau meminta
+                  revisi terstruktur.
+                </li>
+                <li className="flex gap-2.5">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
+                    3
+                  </span>
+                  Revisi dikerjakan, dikirim ulang, lalu disetujui hingga topik
+                  selesai.
+                </li>
+              </ol>
+            </section>
+          ) : null}
         </div>
       </div>
     </div>

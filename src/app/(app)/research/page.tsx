@@ -20,8 +20,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FlashMessage } from "@/components/shared/flash-message";
 import { PageHeader } from "@/components/shared/page-header";
 import { Pagination } from "@/components/shared/pagination";
+import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
+import { isLeadershipRole, isMarketingRole } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import {
   listCategories,
@@ -53,6 +55,8 @@ export default async function ResearchListPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
+  const isLeadership = isLeadershipRole(user.role);
+  const isMarketing = isMarketingRole(user.role);
   const params = await searchParams;
 
   const q = asString(params.q);
@@ -81,9 +85,20 @@ export default async function ResearchListPage({
       <PageHeader
         eyebrow="Portofolio riset"
         title="Riset"
-        description="Seluruh topik riset ESC beserta status, analyst utama, dan indikator sisa waktu."
+        description={
+          isMarketing
+            ? "Seluruh topik riset ESC beserta status, dokumen hasil, dan indikator publikasi. Akses Anda bersifat lihat saja."
+            : "Seluruh topik riset ESC beserta status, analyst utama, dan indikator sisa waktu."
+        }
+        badge={
+          isMarketing ? (
+            <Badge className="bg-amber-50 text-amber-700 ring-amber-200">
+              Marketing · Lihat saja
+            </Badge>
+          ) : undefined
+        }
         actions={
-          user.role === "MANAGER" ? (
+          isLeadership ? (
             <Link
               href="/research/new"
               className={buttonClasses({ variant: "accent", size: "md" })}
@@ -97,7 +112,7 @@ export default async function ResearchListPage({
 
       {flash ? <FlashMessage tone={flash.tone} message={flash.message} /> : null}
 
-      {user.role === "MANAGER" && attention.pendingReview > 0 ? (
+      {isLeadership && attention.pendingReview > 0 ? (
         <Link
           href="/research?status=IN_REVIEW"
           className="flex items-start gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-800 transition hover:bg-violet-100"
@@ -119,7 +134,7 @@ export default async function ResearchListPage({
           <RotateCcw className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <span className="flex-1">
             <strong>{attention.revisionNeeded} tugas perlu revisi.</strong> Baca
-            catatan Manager dan kirim ulang hasil perbaikan.
+            catatan pimpinan dan kirim ulang hasil perbaikan.
           </span>
           <ArrowUpRight className="mt-0.5 size-4 shrink-0" />
         </Link>
@@ -149,7 +164,7 @@ export default async function ResearchListPage({
               <Link href="/research" className={buttonClasses({ variant: "secondary" })}>
                 Reset filter
               </Link>
-            ) : user.role === "MANAGER" ? (
+            ) : isLeadership ? (
               <Link
                 href="/research/new"
                 className={buttonClasses({ variant: "accent" })}
@@ -180,7 +195,7 @@ export default async function ResearchListPage({
                   const primary = primaryAnalyst(topic);
                   const backup = backupAnalyst(topic);
                   const needsAction =
-                    user.role === "MANAGER"
+                    isLeadership
                       ? topic.status === "IN_REVIEW"
                       : topic.status === "REVISION_NEEDED" &&
                         topic.assignments.some(
@@ -219,7 +234,7 @@ export default async function ResearchListPage({
                         <StatusBadge status={topic.status} />
                         {needsAction ? (
                           <span className="mt-1.5 flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
-                            {user.role === "MANAGER" ? "Perlu review" : "Perlu revisi"}
+                            {isLeadership ? "Perlu review" : "Perlu revisi"}
                           </span>
                         ) : null}
                       </td>
@@ -276,7 +291,7 @@ export default async function ResearchListPage({
             {result.topics.map((topic) => {
               const primary = primaryAnalyst(topic);
               const needsAction =
-                user.role === "MANAGER"
+                isLeadership
                   ? topic.status === "IN_REVIEW"
                   : topic.status === "REVISION_NEEDED" &&
                     topic.assignments.some(
@@ -301,7 +316,7 @@ export default async function ResearchListPage({
                     <DeadlineBadge deadline={topic.deadline} status={topic.status} />
                     {needsAction ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
-                        {user.role === "MANAGER" ? "Perlu review" : "Perlu revisi"}
+                        {isLeadership ? "Perlu review" : "Perlu revisi"}
                       </span>
                     ) : null}
                   </div>

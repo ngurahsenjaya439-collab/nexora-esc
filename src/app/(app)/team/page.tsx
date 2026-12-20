@@ -18,17 +18,24 @@ import {
   AVAILABILITY_META,
   type AvailabilityValue,
 } from "@/lib/constants";
+import { ROLE_LABELS } from "@/lib/roles";
 import { cn } from "@/lib/utils";
-import { requireManagerPage } from "@/server/auth/session";
-import { listTeamOverview } from "@/server/services/user.service";
+import { requireLeadershipPage } from "@/server/auth/session";
+import {
+  listLeadershipTeam,
+  listTeamOverview,
+} from "@/server/services/user.service";
 
 export const metadata: Metadata = {
   title: "Tim & Ketersediaan",
 };
 
 export default async function TeamPage() {
-  const user = await requireManagerPage();
-  const analysts = await listTeamOverview();
+  const user = await requireLeadershipPage();
+  const [analysts, leadership] = await Promise.all([
+    listTeamOverview(),
+    listLeadershipTeam(),
+  ]);
 
   return (
     <div className="space-y-5">
@@ -46,6 +53,38 @@ export default async function TeamPage() {
           </Link>
         }
       />
+
+      {leadership.length > 0 ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Users className="size-4 text-emerald-600" />
+            <h2 className="text-sm font-semibold text-slate-900">
+              Struktur Pimpinan
+            </h2>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {leadership.map((member) => (
+              <div
+                key={member.id}
+                className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3"
+              >
+                <Avatar name={member.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {member.name}
+                  </p>
+                  <p className="truncate text-[11px] text-slate-500">
+                    {member.email}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                  {ROLE_LABELS[member.role]}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2">

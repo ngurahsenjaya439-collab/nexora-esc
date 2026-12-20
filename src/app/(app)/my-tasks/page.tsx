@@ -73,12 +73,12 @@ export default async function MyTasksPage({
       {result.summary.overdue > 0 ? (
         <FlashMessage
           tone="error"
-          message={`${result.summary.overdue} tugas sudah melewati deadline. Prioritaskan penyelesaian atau koordinasi dengan Manager.`}
+          message={`${result.summary.overdue} tugas sudah melewati deadline. Prioritaskan penyelesaian atau koordinasi dengan pimpinan.`}
         />
       ) : result.summary.revisionNeeded > 0 ? (
         <FlashMessage
           tone="info"
-          message={`${result.summary.revisionNeeded} tugas memerlukan revisi. Buka detail riset untuk melihat catatan Manager.`}
+          message={`${result.summary.revisionNeeded} tugas memerlukan revisi. Buka detail riset untuk melihat catatan pimpinan.`}
         />
       ) : null}
 
@@ -100,7 +100,7 @@ export default async function MyTasksPage({
         <MetricCard
           label="Menunggu Review"
           value={result.summary.inReview}
-          hint="Sudah disubmit ke Manager"
+          hint="Sudah disubmit ke pimpinan"
           icon={CalendarClock}
           tone="amber"
         />
@@ -124,7 +124,7 @@ export default async function MyTasksPage({
           description={
             hasFilters
               ? "Coba ubah kata kunci atau reset filter untuk melihat seluruh tugas Anda."
-              : "Saat ini belum ada riset yang ditugaskan kepada Anda. Hubungi Manager untuk penugasan baru."
+              : "Saat ini belum ada riset yang ditugaskan kepada Anda. Hubungi Director atau Manager untuk penugasan baru."
           }
           action={
             hasFilters ? (

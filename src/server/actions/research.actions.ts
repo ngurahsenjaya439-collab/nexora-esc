@@ -8,6 +8,7 @@ import {
   type ActionState,
   type FieldErrors,
 } from "@/lib/result";
+import { canManageResearch, isMarketingRole } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import {
@@ -162,10 +163,12 @@ export async function createResearchTopicAction(
 ): Promise<ActionState> {
   const user = await requireUser();
 
-  if (user.role !== "MANAGER") {
+  if (!canManageResearch(user.role)) {
     return {
       ok: false,
-      message: "Hanya Manager yang dapat membuat topik riset.",
+      message: isMarketingRole(user.role)
+        ? "Role Marketing hanya dapat melihat data riset."
+        : "Hanya Director atau Manager yang dapat membuat topik riset.",
     };
   }
 
@@ -192,10 +195,12 @@ export async function updateResearchTopicAction(
 ): Promise<ActionState> {
   const user = await requireUser();
 
-  if (user.role !== "MANAGER") {
+  if (!canManageResearch(user.role)) {
     return {
       ok: false,
-      message: "Hanya Manager yang dapat mengubah topik riset.",
+      message: isMarketingRole(user.role)
+        ? "Role Marketing hanya dapat melihat data riset."
+        : "Hanya Director atau Manager yang dapat mengubah topik riset.",
     };
   }
 
@@ -219,7 +224,7 @@ export async function updateResearchTopicAction(
 export async function archiveResearchTopicAction(topicId: string): Promise<void> {
   const user = await requireUser();
 
-  if (user.role !== "MANAGER") {
+  if (!canManageResearch(user.role)) {
     redirect("/dashboard?denied=1");
   }
 

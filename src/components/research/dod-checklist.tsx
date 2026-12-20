@@ -33,6 +33,7 @@ export function DodChecklist({
   hasChecklist,
   canToggle,
   canApplyTemplate,
+  readOnly = false,
   templateName,
   appliedByName,
 }: {
@@ -41,6 +42,7 @@ export function DodChecklist({
   hasChecklist: boolean;
   canToggle: boolean;
   canApplyTemplate: boolean;
+  readOnly?: boolean;
   templateName?: string | null;
   appliedByName?: string | null;
 }) {
@@ -211,7 +213,9 @@ export function DodChecklist({
 
       {!canToggle ? (
         <p className="mt-2 text-[10px] leading-4 text-slate-400">
-          Checklist dikunci saat review berlangsung. Manager dapat memverifikasi item.
+          {readOnly
+            ? "Anda memiliki akses lihat saja. Checklist hanya dapat diubah oleh Analyst atau pimpinan."
+            : "Checklist dikunci saat review berlangsung. Director atau Manager dapat memverifikasi item."}
         </p>
       ) : null}
 

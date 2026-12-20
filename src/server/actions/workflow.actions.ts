@@ -8,6 +8,7 @@ import {
   fieldErrorsFromZod,
   type ActionState,
 } from "@/lib/result";
+import { isMarketingRole } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { applyDodTemplate, changeResearchStatus, resolveRevisionNote, toggleDodItem } from "@/server/services/workflow.service";
 import { createResearchSubmission } from "@/server/services/submission.service";
@@ -19,6 +20,13 @@ import {
 } from "@/server/validators/workflow.schema";
 import { researchSubmissionSchema } from "@/server/validators/submission.schema";
 import { researchReviewSchema } from "@/server/validators/review.schema";
+
+function readOnlyMarketingError(): ActionState {
+  return {
+    ok: false,
+    message: "Role Marketing hanya dapat melihat data riset.",
+  };
+}
 
 function toActionError(error: unknown): ActionState {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -75,6 +83,7 @@ export async function changeStatusAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
+  if (isMarketingRole(user.role)) return readOnlyMarketingError();
 
   const parsed = statusChangeSchema.safeParse({
     toStatus: String(formData.get("toStatus") ?? ""),
@@ -105,6 +114,8 @@ export async function submitResearchAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
+  if (isMarketingRole(user.role)) return readOnlyMarketingError();
+
   const attachmentsResult = parseJsonArray(
     formData.get("attachmentsJson"),
     "lampiran",
@@ -149,6 +160,8 @@ export async function submitReviewAction(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
+  if (isMarketingRole(user.role)) return readOnlyMarketingError();
+
   const decision = String(formData.get("decision") ?? "");
   const summary = String(formData.get("summary") ?? "");
   const notesResult = parseJsonArray(
@@ -198,6 +211,8 @@ export async function toggleDodItemAction(
   checked: boolean,
 ): Promise<ActionState> {
   const user = await requireUser();
+  if (isMarketingRole(user.role)) return readOnlyMarketingError();
+
   const parsed = dodToggleSchema.safeParse({ itemId, checked });
 
   if (!parsed.success) {
@@ -230,6 +245,7 @@ export async function applyDodTemplateAction(
   topicId: string,
 ): Promise<ActionState> {
   const user = await requireUser();
+  if (isMarketingRole(user.role)) return readOnlyMarketingError();
 
   try {
     const result = await applyDodTemplate(topicId, user);
@@ -248,6 +264,8 @@ export async function resolveRevisionNoteAction(
   resolved: boolean,
 ): Promise<ActionState> {
   const user = await requireUser();
+  if (isMarketingRole(user.role)) return readOnlyMarketingError();
+
   const parsed = resolveRevisionNoteSchema.safeParse({ noteId, resolved });
 
   if (!parsed.success) {

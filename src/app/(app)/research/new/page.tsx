@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { ResearchForm } from "@/components/research/research-form";
 import { PageHeader } from "@/components/shared/page-header";
 import { toDateInputValue } from "@/lib/dates";
-import { requireManagerPage } from "@/server/auth/session";
+import { requireLeadershipPage } from "@/server/auth/session";
 import { createResearchTopicAction } from "@/server/actions/research.actions";
 import { listCategories } from "@/server/services/research.service";
 import { listAnalystOptions } from "@/server/services/user.service";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NewResearchPage() {
-  await requireManagerPage();
+  await requireLeadershipPage();
 
   const [categories, analysts] = await Promise.all([
     listCategories(),

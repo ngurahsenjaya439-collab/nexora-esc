@@ -8,6 +8,7 @@ import {
   SubmissionStatus,
 } from "@prisma/client";
 
+import { canReviewResearch } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import { writeAudit } from "@/server/services/audit.service";
@@ -19,8 +20,8 @@ export async function submitResearchReview(
   input: ResearchReviewInput,
   actor: CurrentUser,
 ): Promise<{ topicId: string; reviewId: string; decision: ReviewDecision }> {
-  if (actor.role !== "MANAGER") {
-    throw new Error("Hanya Manager yang dapat melakukan review.");
+  if (!canReviewResearch(actor.role)) {
+    throw new Error("Hanya Director atau Manager yang dapat melakukan review.");
   }
 
   return prisma.$transaction(async (tx) => {
@@ -142,8 +143,8 @@ export async function submitResearchReview(
 
     const historyNote =
       input.decision === "APPROVED"
-        ? `Riset v${submission.version} disetujui Manager.`
-        : `Revisi diminta Manager untuk riset v${submission.version} (${input.revisionNotes.length} catatan).`;
+        ? `Riset v${submission.version} disetujui pimpinan.`
+        : `Revisi diminta pimpinan untuk riset v${submission.version} (${input.revisionNotes.length} catatan).`;
 
     await tx.researchStatusHistory.create({
       data: {

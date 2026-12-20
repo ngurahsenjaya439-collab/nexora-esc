@@ -2,7 +2,7 @@
 
 NEXORA adalah research management workspace untuk **Departemen Research East Side Central (ESC)**.
 Repositori ini berisi implementasi **Fase 1 / Sprint 1 (MVP)** dan **Fase 2 / Sprint 2 (Workflow)**:
-submission riset, review Manager, revisi terstruktur, checklist Definition of Done, serta
+submission riset, review Director/Manager, revisi terstruktur, checklist Definition of Done, serta
 manajemen ketersediaan Analyst.
 
 ![status](https://img.shields.io/badge/sprint-2%20workflow-4f46e5) ![next](https://img.shields.io/badge/Next.js-16.4.6-000000) ![prisma](https://img.shields.io/badge/Prisma-6.19.3-2D3748)
@@ -17,9 +17,9 @@ manajemen ketersediaan Analyst.
 | **US-02** Penugasan anggota | ✅ | Analyst utama + backup analyst per topik, riwayat penugasan aktif/nonaktif |
 | **US-03** Timeline & deadline | ✅ | Tanggal mulai + deadline, indikator **On Track / Approaching Deadline / Overdue** di daftar & detail |
 | Dashboard metrik | ✅ | Total Riset, Sedang Berjalan, Mendekati Deadline, Selesai (+ overdue & completion rate) |
-| Auth / role switcher | ✅ | Quick role switcher Manager ↔ Analyst (cookie session terenkripsi) |
+| Autentikasi kredensial | ✅ | Login username/email + password, registrasi Analyst, RBAC Director/Manager/Analyst/Marketing, sesi iron-session |
 | Validasi & error handling | ✅ | Zod di server, validasi klien, pesan error per field |
-| Data realistis ESC | ✅ | 1 Manager, 4 Analyst, 6 kategori, 6 topik, referensi, riwayat status, template DOD |
+| Data realistis ESC | ✅ | 1 Director, 1 Manager, 3 Analyst, 1 Marketing, 6 kategori, 6 topik, referensi, riwayat status, template DOD |
 
 ## Ringkasan Sprint 2
 
@@ -28,11 +28,11 @@ manajemen ketersediaan Analyst.
 | **US-04** Workspace tugas Analyst | ✅ | Halaman `/my-tasks`: ringkasan status, filter status/deadline/peran, tabel tugas Primary & Backup |
 | **US-05** Workflow status | ✅ | Stepper To Do → In Progress → In Review → Done + aksi transisi cepat sesuai peran |
 | **US-06** Submission hasil riset | ✅ | Form submission dengan ringkasan eksekutif, dokumen utama, hingga 5 lampiran tautan, riwayat versi |
-| **US-07** Review & approval Manager | ✅ | Panel review: setujui (`DONE`) atau minta revisi (`REVISION_NEEDED`) dengan catatan terstruktur per bagian |
-| **US-08** Catatan revisi | ✅ | Catatan per section + severity (Low/Medium/High/Blocking), status Open/Resolved, resolve oleh Analyst/Manager |
-| **US-09** Checklist Definition of Done | ✅ | Toggle item interaktif, progres, validasi item wajib sebelum submit & approval, apply template oleh Manager |
+| **US-07** Review & approval Director/Manager | ✅ | Panel review: setujui (`DONE`) atau minta revisi (`REVISION_NEEDED`) dengan catatan terstruktur per bagian |
+| **US-08** Catatan revisi | ✅ | Catatan per section + severity (Low/Medium/High/Blocking), status Open/Resolved, resolve oleh Analyst/Director/Manager |
+| **US-09** Checklist Definition of Done | ✅ | Toggle item interaktif, progres, validasi item wajib sebelum submit & approval, apply template oleh Director/Manager |
 | **US-10** Ketersediaan Analyst | ✅ | Kontrol Available / Busy–Exam / Unavailable di dashboard, `/team`, dan peringatan saat menetapkan tugas |
-| Indikator perhatian | ✅ | Banner & badge "menunggu review" untuk Manager dan "perlu revisi" untuk Analyst di dashboard/daftar riset |
+| Indikator perhatian | ✅ | Banner & badge "menunggu review" untuk Director/Manager dan "perlu revisi" untuk Analyst di dashboard/daftar riset |
 
 ---
 
@@ -58,6 +58,10 @@ Repositori menyertakan skrip pengelola cluster PostgreSQL dev khusus Windows
 > Jika Anda memakai PostgreSQL lain, cukup sesuaikan `DATABASE_URL` di `.env`
 > lalu jalankan migrasi + seed. Skrip `db:start`/`db:stop` hanya diperlukan bila
 > ingin memakai cluster dev bawaan proyek.
+>
+> Cluster dev dapat didaftarkan agar otomatis berjalan saat login Windows
+> melalui Scheduled Task bernama **NEXORA Dev PostgreSQL** (lihat bagian
+> [Auto-start database dev](#auto-start-database-dev)).
 
 ---
 
@@ -87,20 +91,79 @@ npm run db:seed
 npm run dev
 ```
 
-Buka **http://localhost:3000** — Anda akan diarahkan ke halaman pemilihan akun.
+Buka **http://localhost:3000** — Anda akan diarahkan ke halaman login.
 
-### Akun demo
+### Auto-start database dev
 
-Tidak ada password pada Sprint 1. Pilih akun di halaman login atau lewat menu
-profil di kanan atas untuk berganti peran kapan saja.
+Cluster PostgreSQL dev (port 5434) **tidak otomatis hidup setelah reboot**.
+Agar langsung siap setiap kali login Windows, daftarkan Scheduled Task
+(membutuhkan PowerShell; jalankan sekali saja):
 
-| Nama | Email | Role | Catatan |
-| --- | --- | --- | --- |
-| Fauzan Aditya | `fauzan@eastsidecentral.org` | **Manager** | Head of Research |
-| Nadia Prameswari | `nadia@eastsidecentral.org` | Analyst | Fokus ekonomi & pasar |
-| Rizky Pratama | `rizky@eastsidecentral.org` | Analyst | Sedang ujian (Busy) |
-| Salsabila Rahma | `salsabila@eastsidecentral.org` | Analyst | Sosial & teknologi |
-| Bagas Nugroho | `bagas@eastsidecentral.org` | Analyst | Cuti (Unavailable) |
+```powershell
+$taskName = "NEXORA Dev PostgreSQL"
+$script = (Resolve-Path "scripts/dev-db.ps1").Path
+$user = "$env:USERDOMAIN\$env:USERNAME"
+
+$action = New-ScheduledTaskAction -Execute "powershell.exe" `
+  -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`" start"
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries `
+  -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
+$settings.ExecutionTimeLimit = "PT0S"
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+  -Settings $settings -Principal $principal `
+  -Description "Menjalankan PostgreSQL dev NEXORA (port 5434) saat user login." -Force
+```
+
+Cek status database kapan saja:
+
+```powershell
+npm run db:status
+```
+
+Untuk menghapus auto-start:
+
+```powershell
+Unregister-ScheduledTask -TaskName "NEXORA Dev PostgreSQL" -Confirm:$false
+```
+
+### Kredensial Director & Manager
+
+Akun Director dan Manager bawaan dibuat oleh `prisma/seed.ts`. Password disimpan
+sebagai hash **scrypt** (`node:crypto`), bukan plain text.
+
+| Field | Director | Manager |
+| --- | --- | --- |
+| Nama | Fauzan Aditya | Senopathi Barathayuda |
+| Username | `fauzan` | `senopathi` |
+| Email | `fauzan@eastsidecentral.org` | `senopathi@eastsidecentral.org` |
+| Password | `NexoraManager2026!` | `NexoraManager2026!` |
+| Role | **Director** | **Manager** |
+
+Password keduanya dapat diganti sebelum seed dengan environment variable
+`SEED_MANAGER_PASSWORD`. Akun Analyst contoh di seeder memakai password
+`NexoraAnalyst2026!` (dapat diganti lewat `SEED_ANALYST_PASSWORD`), sedangkan
+akun Analyst baru dapat mendaftar sendiri melalui `/register` dan otomatis
+mendapat role **Analyst** dengan status **Available**.
+
+### Kredensial Analyst contoh
+
+| Nama | Username | Email | Password | Ketersediaan |
+| --- | --- | --- | --- | --- |
+| Abimanyu Hadi | `abimanyu` | `abimanyu@eastsidecentral.org` | `NexoraAnalyst2026!` | Available |
+| Halilatunnisa | `halilatunnisa` | `halilatunnisa@eastsidecentral.org` | `NexoraAnalyst2026!` | Busy (ujian) |
+| Maya Nafiiza | `maya` | `maya@eastsidecentral.org` | `NexoraAnalyst2026!` | Available |
+
+### Kredensial Marketing contoh
+
+Akun Marketing bersifat **view-only** dan hanya dibuat melalui seeder/admin.
+Password dapat diganti lewat environment variable `SEED_MARKETING_PASSWORD`.
+
+| Nama | Username | Email | Password | Role |
+| --- | --- | --- | --- | --- |
+| Divisi Marketing ESC | `marketing` | `marketing@eastsidecentral.org` | `NexoraMarketing2026!` | **Marketing** |
 
 ### Menggunakan PostgreSQL sendiri
 
@@ -121,7 +184,7 @@ npm run dev
 
 ## Deploy ke Neon + Vercel
 
-Aplikasi siap di-deploy sebagai demo publik: **Neon** untuk PostgreSQL, **Vercel** untuk hosting Next.js.
+Aplikasi siap di-deploy ke production: **Neon** untuk PostgreSQL, **Vercel** untuk hosting Next.js.
 
 ### 1. Siapkan database Neon
 
@@ -160,7 +223,9 @@ Set untuk **Production** dan **Preview**:
 | `DIRECT_URL` | direct Neon + `sslmode=require` |
 | `SESSION_PASSWORD` | random 32+ karakter |
 | `NEXT_PUBLIC_APP_NAME` | `NEXORA` |
-| `NEXORA_DEMO_MODE` | `true` |
+| `SEED_MANAGER_PASSWORD` | password awal Director & Manager (opsional, dipakai saat seed) |
+| `SEED_ANALYST_PASSWORD` | password awal Analyst contoh (opsional, dipakai saat seed) |
+| `SEED_MARKETING_PASSWORD` | password awal akun Marketing contoh (opsional, dipakai saat seed) |
 
 `SESSION_PASSWORD` **wajib ada saat build** — aplikasi menolak start di production
 tanpa secret ini. Generate dengan:
@@ -179,40 +244,52 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ### 5. Verifikasi pasca-deploy
 
 - `GET /api/health` → `{"status":"ok"}`
-- Login picker, dashboard Manager & Analyst, create/edit/arsip riset, dan badge deadline.
+- Login Director, Manager, dan Marketing dengan username/email + password,
+  registrasi Analyst, dashboard sesuai role, create/edit/arsip riset, dan badge deadline.
 - Cek **Vercel Logs** bila ada error koneksi Prisma.
 
-### Catatan demo publik
+### Catatan autentikasi production
 
-Quick role switcher tidak memakai password, sehingga siapa pun dapat masuk sebagai
-Manager. Untuk demo:
-
-- Gunakan database/branch Neon **khusus demo** berisi data fiktif.
-- Reset berkala dengan `npm run db:seed`.
-- Jangan menyimpan data asli atau PII.
+- Ganti `SESSION_PASSWORD` dan password seed sebelum deployment production.
+- Registrasi `/register` bersifat terbuka dan selalu membuat role **Analyst**.
+- Akun **Marketing** tidak dapat mendaftar sendiri; akun dibuat lewat seeder/admin.
+- Tidak ada akun atau profil demo yang ditampilkan di halaman login.
+- Untuk deployment privat, nonaktifkan registrasi atau tambahkan verifikasi email
+  dan rate limiting pada fase berikutnya.
 
 ---
 
 ## Peran & Hak Akses
 
-| Aksi | Manager | Analyst |
-| --- | --- | --- |
-| Lihat dashboard & daftar riset | ✅ | ✅ (fokus "Tugas Saya") |
-| Buat / edit / arsipkan topik | ✅ | ❌ (redirect + pesan) |
-| Tetapkan analyst utama & backup | ✅ | ❌ |
-| Lihat detail, timeline, referensi | ✅ | ✅ |
-| Ubah status kerja (To Do ↔ In Progress, mulai revisi) | ✅ | ✅ hanya topik yang ditugaskan |
-| Kirim submission hasil riset | ❌ | ✅ hanya Primary/Backup aktif & status In Progress / Revision Needed |
-| Approve (`DONE`) atau minta revisi (`REVISION_NEEDED`) | ✅ | ❌ |
-| Toggle checklist DOD | ✅ (termasuk saat review) | ✅ hanya saat To Do / In Progress / Revision Needed |
-| Tandai catatan revisi selesai | ✅ | ✅ hanya topik yang ditugaskan |
-| Ubah ketersediaan | ✅ (semua Analyst + diri sendiri) | ✅ hanya akun sendiri |
-| Akses `/my-tasks` | ❌ (redirect `/team`) | ✅ |
-| Akses `/team` | ✅ | ❌ (redirect `/dashboard?denied=1`) |
+`DIRECTOR` memiliki hak akses **identik** dengan `MANAGER`.
+
+| Aksi | Director / Manager | Analyst | Marketing |
+| --- | --- | --- | --- |
+| Lihat dashboard & daftar riset | ✅ | ✅ (fokus "Tugas Saya") | ✅ (view-only) |
+| Buat / edit / arsipkan topik | ✅ | ❌ (redirect + pesan) | ❌ (redirect `/dashboard?denied=1`) |
+| Tetapkan analyst utama & backup | ✅ | ❌ | ❌ |
+| Lihat detail, timeline, referensi | ✅ | ✅ | ✅ |
+| Lihat riwayat submission & tautan hasil riset | ✅ | ✅ | ✅ |
+| Lihat catatan revisi / ringkasan review internal | ✅ | ✅ | ❌ (disembunyikan) |
+| Ubah status kerja (To Do ↔ In Progress, mulai revisi) | ✅ | ✅ hanya topik yang ditugaskan | ❌ |
+| Kirim submission hasil riset | ❌ | ✅ hanya Primary/Backup aktif & status In Progress / Revision Needed | ❌ |
+| Approve (`DONE`) atau minta revisi (`REVISION_NEEDED`) | ✅ | ❌ | ❌ |
+| Toggle checklist DOD | ✅ (termasuk saat review) | ✅ hanya saat To Do / In Progress / Revision Needed | ❌ (hanya lihat) |
+| Tandai catatan revisi selesai | ✅ | ✅ hanya topik yang ditugaskan | ❌ |
+| Ubah ketersediaan | ✅ (semua Analyst + diri sendiri) | ✅ hanya akun sendiri | ❌ |
+| Akses `/my-tasks` | ❌ (redirect `/team`) | ✅ | ❌ (redirect `/research`) |
+| Akses `/team` | ✅ | ❌ (redirect `/dashboard?denied=1`) | ❌ (redirect `/dashboard?denied=1`) |
+
+**Role Marketing (view-only):**
+- Melihat semua topik non-archived, detail riset, dokumen/tautan hasil, riwayat submission, dan status publikasi.
+- Tidak muncul sebagai pilihan Primary/Backup Analyst pada form penugasan maupun ringkasan kapasitas Analyst di `/team` dan dashboard.
+- Section catatan revisi dan ringkasan review internal disembunyikan; yang tampil hanya riwayat submission dan status publikasi.
+- Akses tulis ditolak di level Server Action/service, bukan hanya disembunyikan di UI.
 
 Guard diterapkan di dua lapis: `proxy.ts` (cek cookie) dan `requireUser` /
-`requireManagerPage` / `requireAnalystPage` di setiap halaman serta di dalam
-setiap Server Action.
+`requireLeadershipPage` / `requireAnalystPage` di setiap halaman serta di dalam
+setiap Server Action. Otorisasi role `MARKETING` tetap divalidasi di server
+karena `proxy.ts` hanya memiliki akses ke cookie sesi, bukan role pengguna.
 
 ---
 
@@ -258,7 +335,7 @@ setiap Server Action.
 - Submission sukses mengubah status topik menjadi `IN_REVIEW`.
 
 ### Review & approval (US-07)
-- Hanya **Manager** yang dapat melakukan review.
+- Hanya **Director/Manager** yang dapat melakukan review.
 - Syarat: topik berstatus `IN_REVIEW` dan submission berstatus `PENDING_REVIEW`.
 - **Approve** menandai topik `DONE` + `completed_at`, serta memblokir approval
   bila masih ada item DOD wajib yang belum dicentang.
@@ -269,22 +346,22 @@ setiap Server Action.
 - Setiap catatan memiliki `section` (Latar Belakang, Metodologi, Analisis &
   Temuan, Referensi & Sitasi, Struktur & Penulisan, Lainnya), `note`, dan
   `severity` (`LOW` / `MEDIUM` / `HIGH` / `BLOCKING`).
-- Status catatan `OPEN` / `RESOLVED`; Analyst yang ditugaskan atau Manager dapat
-  menandai selesai/membuka kembali.
+- Status catatan `OPEN` / `RESOLVED`; Analyst yang ditugaskan atau Director/Manager
+  dapat menandai selesai/membuka kembali.
 - Semua catatan tersimpan sebagai riwayat dan terhubung ke submission + review.
 
 ### Checklist Definition of Done (US-09)
 - Template default **Standar Riset ESC** memiliki 5 item wajib.
-- Manager dapat menerapkan template ke topik yang belum punya checklist.
+- Director/Manager dapat menerapkan template ke topik yang belum punya checklist.
 - Analyst hanya dapat mengubah checklist saat topik berada pada fase pengerjaan;
-  checklist dikunci saat `IN_REVIEW` / `DONE` dan Manager memverifikasi saat review.
+  checklist dikunci saat `IN_REVIEW` / `DONE` dan Director/Manager memverifikasi saat review.
 - Setiap toggle dicatat di audit log (`DOD_ITEM_CHECKED` / `DOD_ITEM_UNCHECKED`).
 
 ### Ketersediaan Analyst (US-10)
 - Nilai: `AVAILABLE`, `BUSY_EXAM` (label **Busy / Exam**), `UNAVAILABLE`, plus
   catatan singkat maksimal 280 karakter.
-- Analyst dapat memperbarui statusnya sendiri; Manager dapat memperbarui semua
-  Analyst melalui `/team`.
+- Analyst dapat memperbarui statusnya sendiri; Director/Manager dapat memperbarui
+  semua Analyst melalui `/team`.
 - Dashboard dan form penugasan menampilkan peringatan bila Analyst yang dipilih
   sedang sibuk/tidak tersedia.
 
@@ -293,7 +370,7 @@ setiap Server Action.
   `audit_logs`.
 - Transisi status memakai **optimistic version**; jika topik sudah diubah pengguna
   lain, aksi ditolak dan pengguna diminta memuat ulang.
-- Perubahan status lewat form edit Manager tetap dimungkinkan sebagai override
+- Perubahan status lewat form edit Director/Manager tetap dimungkinkan sebagai override
   administratif dan dicatat sebagai `RESEARCH_STATUS_OVERRIDDEN`.
 
 ---
@@ -330,7 +407,8 @@ nexora/
 │  └─ dev-db.ps1             # Lifecycle PostgreSQL dev (port 5434)
 ├─ src/
 │  ├─ app/
-│  │  ├─ (auth)/login/       # Quick role switcher
+│  │  ├─ (auth)/login/       # Form login kredensial
+│  │  ├─ (auth)/register/    # Registrasi akun Analyst
 │  │  ├─ (app)/dashboard/    # Dashboard metrik + perhatian workflow
 │  │  ├─ (app)/my-tasks/     # Workspace tugas Analyst (Sprint 2)
 │  │  ├─ (app)/team/         # Tim & ketersediaan Analyst (Sprint 2)
@@ -364,6 +442,7 @@ nexora/
 | `npm run lint` | ESLint |
 | `npm run db:start` | Nyalakan PostgreSQL dev (port 5434) |
 | `npm run db:stop` | Matikan PostgreSQL dev |
+| `npm run db:status` | Cek apakah PostgreSQL dev aktif |
 | `npm run db:migrate` | Terapkan migrasi Prisma (dev) |
 | `npm run db:deploy` | Terapkan migrasi Prisma (production / Neon) |
 | `npm run db:seed` | Isi ulang data contoh ESC |
@@ -383,21 +462,33 @@ npm run build       # compiled successfully
 
 Smoke test manual yang sudah diverifikasi:
 
-- Redirect anonim ke `/login`; login picker tampil.
-- Dashboard Manager: metrik, beban kerja analyst, banner "menunggu review",
+- Redirect anonim ke `/login`; form login kredensial tampil tanpa daftar akun.
+- Login Director (`fauzan`) dan Manager (`senopathi`) dengan username maupun email berhasil.
+- Registrasi akun baru otomatis login sebagai Analyst dengan status Available.
+- Logout dari menu akun menghapus sesi dan kembali ke `/login`.
+- Dashboard Director/Manager: metrik, beban kerja analyst, banner "menunggu review",
   kontrol ketersediaan, daftar perhatian.
 - Dashboard Analyst: "Tugas Saya", banner "perlu revisi", tanpa panel beban kerja.
+- Dashboard Marketing: metrik & ringkasan riset read-only, badge "Marketing · Lihat saja",
+  tanpa form ketersediaan, "Tugas Saya", beban kerja, atau CTA tulis.
+- Marketing membuka `/research` dan detail riset: melihat dokumen/tautan, riwayat
+  submission, dan status publikasi tanpa catatan revisi/review internal.
+- Marketing diarahkan keluar dari `/my-tasks` ke `/research`, serta dari `/team`,
+  `/research/new`, dan `/research/:id/edit` ke `/dashboard?denied=1`.
+- Server Action DOD, revisi, status, submission, review, dan ketersediaan menolak
+  request role Marketing.
 - Daftar riset: filter status/kategori/analyst/deadline + pagination + badge aksi.
 - Detail riset: timeline, tim, referensi, riwayat status, DOD interaktif,
   submission & review, catatan revisi.
 - Create/edit/arsip topik berjalan; validasi deadline & backup.
 - Analyst diarahkan keluar dari `/research/new` dan `/research/:id/edit`.
+- Director dan Manager sama-sama dapat mengakses `/team`, `/research/new`, dan `/research/:id/edit`.
 - Analyst membuka `/my-tasks`, memfilter tugas, dan membuka detail.
 - Analyst mengirim submission setelah semua DOD wajib dicentang.
-- Manager menyetujui submission → topik `DONE`; atau meminta revisi dengan
-  catatan terstruktur → topik `REVISION_NEEDED`.
+- Director atau Manager menyetujui submission → topik `DONE`; atau meminta revisi
+  dengan catatan terstruktur → topik `REVISION_NEEDED`.
 - Analyst menandai catatan revisi selesai, melengkapi DOD, lalu mengirim ulang.
-- Manager memperbarui ketersediaan Analyst melalui `/team`.
+- Director/Manager memperbarui ketersediaan Analyst melalui `/team`.
 - `GET /api/health` → `{"status":"ok"}`.
 
 ---
@@ -406,14 +497,16 @@ Smoke test manual yang sudah diverifikasi:
 
 Fitur berikut sengaja ditunda ke sprint selanjutnya:
 
-- **Login tanpa password.** Quick role switcher dipakai untuk pengujian alur
-  Manager vs Analyst. Autentikasi kredensial penuh dan manajemen user akan
-  ditambahkan pada fase berikutnya.
+- **Belum ada verifikasi email, reset password, dan rate limiting.** Registrasi
+  sudah memakai kredensial penuh, tetapi fitur keamanan lanjutan tersebut ditunda
+  ke fase berikutnya.
+- **Manajemen user dari UI belum tersedia.** Role Director, Manager, dan Marketing
+  hanya dibuat melalui seeder/admin; akun Analyst baru dibuat melalui `/register`.
 - **Upload file belum aktif.** Submission mendukung tautan (`LINK`); kolom file
   (`storage_key`, `size_bytes`) sudah disiapkan tetapi belum dipakai UI.
 - **Notifikasi (Fase 3)** sudah memiliki tabel di database, tetapi belum memiliki
   UI, email, atau real-time. Indikator saat ini berupa banner/badge di halaman.
-- **Approval tidak memblokir catatan revisi lama yang masih open** — Manager hanya
+- **Approval tidak memblokir catatan revisi lama yang masih open** — Director/Manager hanya
   diberi peringatan; approval tetap dapat dilakukan bila DOD wajib sudah lengkap.
 - **Checklist DOD belum dapat disunting labelnya** dari UI; template dikelola
   melalui database/seeder.
@@ -430,7 +523,11 @@ Fitur berikut sengaja ditunda ke sprint selanjutnya:
 - Sesi disimpan pada cookie `nexora_session` yang dienkripsi iron-session.
   `SESSION_PASSWORD` **wajib** diisi di production (aplikasi akan menolak start
   bila kosong).
-- `NEXORA_DEMO_MODE=true` menandai lingkungan demo pada UI.
+- Password disimpan dengan **scrypt** bawaan `node:crypto` (format
+  `scrypt$N$r$p$salt$hash`) sehingga tidak memerlukan dependency native.
+- Halaman `/login` dan `/register` bersifat publik; proxy hanya melakukan
+  pengecekan awal cookie, sedangkan otorisasi role (termasuk Marketing view-only)
+  tetap divalidasi di server layout, page guard, service, dan setiap Server Action.
 - Database dev bawaan proyek berjalan di **port 5434** dengan `trust` auth,
   terpisah dari service PostgreSQL pengguna di port lain.
 

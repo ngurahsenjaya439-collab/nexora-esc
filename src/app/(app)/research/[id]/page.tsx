@@ -7,6 +7,7 @@ import {
   CalendarPlus,
   Clock3,
   ExternalLink,
+  Eye,
   FileCheck2,
   FileText,
   History,
@@ -44,6 +45,7 @@ import { SubmissionHistory } from "@/components/research/submission-history";
 import { ConfirmButton } from "@/components/shared/confirm-button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FlashMessage } from "@/components/shared/flash-message";
+import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import {
   AVAILABILITY_META,
@@ -59,6 +61,11 @@ import {
   getTimelineProgress,
 } from "@/lib/dates";
 import { getStatusActions } from "@/lib/research-workflow";
+import {
+  isLeadershipRole,
+  isMarketingRole,
+  ROLE_LABELS,
+} from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/auth/session";
 import { archiveResearchTopicAction } from "@/server/actions/research.actions";
@@ -90,7 +97,8 @@ export default async function ResearchDetailPage({
     notFound();
   }
 
-  const isManager = user.role === "MANAGER";
+  const isLeadership = isLeadershipRole(user.role);
+  const isMarketing = isMarketingRole(user.role);
   const activeAssignments = topic.assignments.filter(
     (assignment) => assignment.isActive,
   );
@@ -130,22 +138,26 @@ export default async function ResearchDetailPage({
   const statusActions = getStatusActions(topic.status, user.role, isAssigned);
 
   const canToggleDod =
+    !isMarketing &&
     !topic.archivedAt &&
-    (isManager ||
+    (isLeadership ||
       (isAssigned && ANALYST_EDITABLE_DOD_STATUSES.includes(topic.status)));
-  const canApplyTemplate = isManager && !topic.archivedAt && !topic.dodChecklist;
+  const canApplyTemplate =
+    !isMarketing && isLeadership && !topic.archivedAt && !topic.dodChecklist;
   const canSubmit =
-    !isManager &&
+    !isMarketing &&
+    !isLeadership &&
     isAssigned &&
     !topic.archivedAt &&
     (topic.status === "IN_PROGRESS" || topic.status === "REVISION_NEEDED");
   const canReview =
-    isManager &&
+    !isMarketing &&
+    isLeadership &&
     !topic.archivedAt &&
     topic.status === "IN_REVIEW" &&
     Boolean(pendingSubmission);
   const canResolveNotes =
-    !topic.archivedAt && (isManager || isAssigned);
+    !isMarketing && !topic.archivedAt && (isLeadership || isAssigned);
 
   const dodItemViews: DodItemView[] = dodItems.map((item) => ({
     id: item.id,
@@ -187,7 +199,7 @@ export default async function ResearchDetailPage({
             ? {
                 tone: "success" as const,
                 message:
-                  "Hasil riset berhasil dikirim dan sedang menunggu review Manager.",
+                  "Hasil riset berhasil dikirim dan sedang menunggu review pimpinan.",
               }
             : query.review === "approved"
               ? {
@@ -230,6 +242,13 @@ export default async function ResearchDetailPage({
         />
       ) : null}
 
+      {isMarketing ? (
+        <FlashMessage
+          tone="info"
+          message="Anda masuk sebagai Marketing dengan akses lihat saja. Dokumen, riwayat submission, dan status publikasi dapat dilihat tanpa mengubah data."
+        />
+      ) : null}
+
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
@@ -237,6 +256,12 @@ export default async function ResearchDetailPage({
               <StatusBadge status={topic.status} />
               <PriorityBadge priority={topic.priority} />
               <DeadlineBadge deadline={topic.deadline} status={topic.status} />
+              {isMarketing ? (
+                <Badge className="bg-amber-50 text-amber-700 ring-amber-200">
+                  <Eye className="size-3" />
+                  Marketing · Lihat saja
+                </Badge>
+              ) : null}
               {topic.archivedAt ? (
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500 ring-1 ring-inset ring-slate-200">
                   Diarsipkan
@@ -257,7 +282,7 @@ export default async function ResearchDetailPage({
             </div>
           </div>
 
-          {isManager && !topic.archivedAt ? (
+          {isLeadership && !topic.archivedAt ? (
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 href={`/research/${topic.id}/edit`}
@@ -403,7 +428,7 @@ export default async function ResearchDetailPage({
                       </p>
                       <p className="mt-1 text-[11px] leading-5 text-emerald-800">
                         Lengkapi checklist DOD wajib, lalu ajukan hasil untuk
-                        direview Manager. Submission akan mengubah status menjadi
+                        direview Director atau Manager. Submission akan mengubah status menjadi
                         In Review.
                       </p>
                     </div>
@@ -419,27 +444,27 @@ export default async function ResearchDetailPage({
                 </div>
               ) : null}
 
-              {!isManager && isAssigned && topic.status === "IN_REVIEW" ? (
+              {!isLeadership && isAssigned && topic.status === "IN_REVIEW" ? (
                 <div className="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-xs leading-5 text-violet-800">
                   <Clock3 className="mt-0.5 size-4 shrink-0 text-violet-600" />
                   <p>
-                    Hasil riset sedang menunggu review Manager. Anda tetap dapat
+                    Hasil riset sedang menunggu review pimpinan. Anda tetap dapat
                     melengkapi checklist DOD bila diperlukan.
                   </p>
                 </div>
               ) : null}
 
-              {!isManager && isAssigned && topic.status === "DONE" ? (
+              {!isLeadership && isAssigned && topic.status === "DONE" ? (
                 <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs leading-5 text-emerald-800">
                   <FileCheck2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                   <p>
-                    Riset ini telah disetujui Manager. Tidak ada submission baru
+                    Riset ini telah disetujui pimpinan. Tidak ada submission baru
                     yang diperlukan.
                   </p>
                 </div>
               ) : null}
 
-              {isManager &&
+              {isLeadership &&
               !topic.archivedAt &&
               topic.status === "IN_REVIEW" &&
               !pendingSubmission ? (
@@ -458,7 +483,7 @@ export default async function ResearchDetailPage({
                     <MessageSquare className="mt-0.5 size-4 shrink-0 text-slate-500" />
                     <div>
                       <p className="text-xs font-semibold text-slate-900">
-                        Panel Review Manager
+                        Panel Review {ROLE_LABELS[user.role]}
                       </p>
                       <p className="mt-1 text-[11px] leading-5 text-slate-500">
                         Tinjau submission v{pendingSubmission.version} dari{" "}
@@ -483,12 +508,15 @@ export default async function ResearchDetailPage({
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                   Riwayat Submission
                 </p>
-                <SubmissionHistory submissions={topic.submissions} />
+                <SubmissionHistory
+                  submissions={topic.submissions}
+                  showReviews={!isMarketing}
+                />
               </div>
             </div>
           </section>
 
-          {topic.revisionNotes.length > 0 ? (
+          {!isMarketing && topic.revisionNotes.length > 0 ? (
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
                 <div className="flex items-center gap-2">
@@ -533,7 +561,11 @@ export default async function ResearchDetailPage({
               <EmptyState
                 icon={Link2}
                 title="Belum ada referensi"
-                description="Tambahkan referensi awal melalui form edit topik riset."
+                description={
+                  isMarketing
+                    ? "Belum ada referensi yang dilampirkan pada topik riset ini."
+                    : "Tambahkan referensi awal melalui form edit topik riset."
+                }
                 className="border-0 bg-transparent py-10"
               />
             ) : (
@@ -662,6 +694,7 @@ export default async function ResearchDetailPage({
               hasChecklist={Boolean(topic.dodChecklist)}
               canToggle={canToggleDod}
               canApplyTemplate={canApplyTemplate}
+              readOnly={isMarketing}
               templateName={topic.dodChecklist?.template?.name ?? null}
               appliedByName={topic.dodChecklist?.appliedBy?.name ?? null}
             />
@@ -752,7 +785,7 @@ export default async function ResearchDetailPage({
               <h2 className="text-sm font-semibold text-slate-900">Tim Riset</h2>
             </div>
 
-            {busyTeamMembers.length > 0 ? (
+            {!isMarketing && busyTeamMembers.length > 0 ? (
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
                 <span>
@@ -870,7 +903,7 @@ export default async function ResearchDetailPage({
               ) : null}
             </div>
 
-            {isManager && topic.submissions.length > 0 ? (
+            {isLeadership && topic.submissions.length > 0 ? (
               <Link
                 href="/team"
                 className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 transition hover:text-emerald-600"

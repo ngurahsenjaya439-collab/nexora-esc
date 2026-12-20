@@ -13,8 +13,10 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 enum Role {
+  DIRECTOR
   MANAGER
   ANALYST
+  MARKETING
 }
 
 enum ResearchStatus {
@@ -104,6 +106,7 @@ model User {
   departmentId          String?            @map("department_id") @db.Uuid
   department            Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   name                  String             @db.VarChar(120)
+  username              String?            @unique @db.VarChar(60)
   email                 String             @unique @db.VarChar(180)
   passwordHash          String?            @map("password_hash") @db.Text
   role                  Role               @default(ANALYST)

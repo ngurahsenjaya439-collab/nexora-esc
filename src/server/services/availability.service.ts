@@ -2,6 +2,7 @@ import "server-only";
 
 import { AvailabilityStatus } from "@prisma/client";
 
+import { canUpdateAvailability, isLeadershipRole } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import { writeAudit } from "@/server/services/audit.service";
@@ -12,7 +13,13 @@ export async function updateUserAvailability(
   input: AvailabilityInput,
   actor: CurrentUser,
 ): Promise<{ userId: string; availability: AvailabilityStatus }> {
-  if (actor.role !== "MANAGER" && actor.id !== targetUserId) {
+  if (!canUpdateAvailability(actor.role)) {
+    throw new Error(
+      "Role Marketing hanya dapat melihat data dan tidak dapat mengubah ketersediaan.",
+    );
+  }
+
+  if (!isLeadershipRole(actor.role) && actor.id !== targetUserId) {
     throw new Error("Anda hanya dapat mengubah ketersediaan akun sendiri.");
   }
 
@@ -27,7 +34,9 @@ export async function updateUserAvailability(
     }
 
     if (target.role !== "ANALYST" && actor.id !== target.id) {
-      throw new Error("Manager hanya dapat mengubah ketersediaan Analyst.");
+      throw new Error(
+        "Director atau Manager hanya dapat mengubah ketersediaan Analyst.",
+      );
     }
 
     await tx.user.update({

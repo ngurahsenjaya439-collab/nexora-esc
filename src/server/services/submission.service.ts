@@ -6,6 +6,7 @@ import {
   SubmissionStatus,
 } from "@prisma/client";
 
+import { canSubmitResearch } from "@/lib/roles";
 import { isActiveAssignee } from "@/lib/research-workflow";
 import type { CurrentUser } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
@@ -22,7 +23,7 @@ export async function createResearchSubmission(
   input: ResearchSubmissionInput,
   actor: CurrentUser,
 ): Promise<{ topicId: string; submissionId: string; version: number }> {
-  if (actor.role !== "ANALYST") {
+  if (!canSubmitResearch(actor.role)) {
     throw new Error("Hanya Analyst yang dapat mengirimkan hasil riset.");
   }
 

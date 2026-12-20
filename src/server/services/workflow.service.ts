@@ -2,22 +2,25 @@ import "server-only";
 
 import { ResearchStatus, RevisionStatus } from "@prisma/client";
 
-import {
-  findStatusAction,
-  isActiveAssignee,
-  type WorkflowRole,
-} from "@/lib/research-workflow";
+import { canMutateResearch, isLeadershipRole } from "@/lib/roles";
+import { findStatusAction, isActiveAssignee } from "@/lib/research-workflow";
 import type { CurrentUser } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import { writeAudit } from "@/server/services/audit.service";
 import type { StatusChangeInput } from "@/server/validators/workflow.schema";
 
-function assertActorRole(actor: CurrentUser, role: WorkflowRole): void {
-  if (actor.role !== role) {
+function assertLeadershipRole(actor: CurrentUser): void {
+  if (!isLeadershipRole(actor.role)) {
     throw new Error(
-      role === "MANAGER"
-        ? "Aksi ini hanya dapat dilakukan oleh Manager."
-        : "Aksi ini hanya dapat dilakukan oleh Analyst.",
+      "Aksi ini hanya dapat dilakukan oleh Director atau Manager.",
+    );
+  }
+}
+
+function assertCanMutateResearch(actor: CurrentUser): void {
+  if (!canMutateResearch(actor.role)) {
+    throw new Error(
+      "Role Marketing hanya dapat melihat data riset dan tidak dapat mengubah apa pun.",
     );
   }
 }
@@ -27,6 +30,8 @@ export async function changeResearchStatus(
   input: StatusChangeInput,
   actor: CurrentUser,
 ): Promise<{ topicId: string; status: ResearchStatus }> {
+  assertCanMutateResearch(actor);
+
   return prisma.$transaction(async (tx) => {
     const topic = await tx.researchTopic.findUnique({
       where: { id: topicId },
@@ -121,6 +126,8 @@ export async function toggleDodItem(
   checked: boolean,
   actor: CurrentUser,
 ): Promise<{ topicId: string; checked: boolean }> {
+  assertCanMutateResearch(actor);
+
   return prisma.$transaction(async (tx) => {
     const item = await tx.dodChecklistItem.findUnique({
       where: { id: itemId },
@@ -152,7 +159,7 @@ export async function toggleDodItem(
       }
       if (!ANALYST_DOD_STATUSES.has(topic.status)) {
         throw new Error(
-          "Checklist DOD hanya dapat diubah Analyst saat pengerjaan atau revisi. Minta Manager memverifikasi saat review.",
+          "Checklist DOD hanya dapat diubah Analyst saat pengerjaan atau revisi. Minta Director atau Manager memverifikasi saat review.",
         );
       }
     }
@@ -192,7 +199,7 @@ export async function applyDodTemplate(
   topicId: string,
   actor: CurrentUser,
 ): Promise<{ topicId: string; itemCount: number }> {
-  assertActorRole(actor, "MANAGER");
+  assertLeadershipRole(actor);
 
   return prisma.$transaction(async (tx) => {
     const topic = await tx.researchTopic.findUnique({
@@ -225,7 +232,7 @@ export async function applyDodTemplate(
 
     if (!template || template.items.length === 0) {
       throw new Error(
-        "Template checklist DOD aktif belum tersedia. Hubungi Manager untuk menyiapkan template.",
+        "Template checklist DOD aktif belum tersedia. Hubungi Director atau Manager untuk menyiapkan template.",
       );
     }
 
@@ -269,6 +276,8 @@ export async function resolveRevisionNote(
   resolved: boolean,
   actor: CurrentUser,
 ): Promise<{ topicId: string; resolved: boolean }> {
+  assertCanMutateResearch(actor);
+
   return prisma.$transaction(async (tx) => {
     const note = await tx.revisionNote.findUnique({
       where: { id: noteId },

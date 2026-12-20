@@ -37,7 +37,7 @@ export function StatusStepper({
       {isRevision ? (
         <div className="mb-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
           <RotateCcw className="size-3.5" />
-          Revisi diminta Manager — perbaiki catatan lalu kirim ulang hasil riset.
+          Revisi diminta pimpinan — perbaiki catatan lalu kirim ulang hasil riset.
         </div>
       ) : null}
 

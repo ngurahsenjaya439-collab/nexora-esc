@@ -47,7 +47,7 @@ export function RevisionNotes({
   if (notes.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-xs text-slate-500">
-        Tidak ada catatan revisi. Manager belum meminta perbaikan pada riset ini.
+        Tidak ada catatan revisi. Pimpinan belum meminta perbaikan pada riset ini.
       </p>
     );
   }

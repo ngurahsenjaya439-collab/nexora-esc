@@ -18,7 +18,13 @@ import type { TopicDetail } from "@/server/services/research.service";
 
 type Submission = TopicDetail["submissions"][number];
 
-function SubmissionCard({ submission }: { submission: Submission }) {
+function SubmissionCard({
+  submission,
+  showReviews,
+}: {
+  submission: Submission;
+  showReviews: boolean;
+}) {
   const meta =
     SUBMISSION_STATUS_META[submission.status as SubmissionStatusValue] ??
     SUBMISSION_STATUS_META.PENDING_REVIEW;
@@ -75,7 +81,7 @@ function SubmissionCard({ submission }: { submission: Submission }) {
         </div>
       ) : null}
 
-      {submission.reviews.length > 0 ? (
+      {showReviews && submission.reviews.length > 0 ? (
         <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
           {submission.reviews.map((review) => {
             const decisionMeta =
@@ -113,14 +119,20 @@ function SubmissionCard({ submission }: { submission: Submission }) {
       ) : submission.status === "PENDING_REVIEW" ? (
         <p className="mt-4 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] text-violet-600">
           <FileCheck2 className="size-3.5" />
-          Menunggu verifikasi Manager.
+          Menunggu verifikasi pimpinan.
         </p>
       ) : null}
     </article>
   );
 }
 
-export function SubmissionHistory({ submissions }: { submissions: Submission[] }) {
+export function SubmissionHistory({
+  submissions,
+  showReviews = true,
+}: {
+  submissions: Submission[];
+  showReviews?: boolean;
+}) {
   if (submissions.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-xs text-slate-500">
@@ -133,7 +145,11 @@ export function SubmissionHistory({ submissions }: { submissions: Submission[] }
   return (
     <div className="space-y-3">
       {submissions.map((submission) => (
-        <SubmissionCard key={submission.id} submission={submission} />
+        <SubmissionCard
+          key={submission.id}
+          submission={submission}
+          showReviews={showReviews}
+        />
       ))}
     </div>
   );

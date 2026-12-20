@@ -2,23 +2,36 @@ import "server-only";
 
 import { prisma } from "@/server/db/prisma";
 import { daysUntilDeadline } from "@/lib/dates";
+import type { AppRole } from "@/lib/roles";
 
-export type DemoUser = {
+export type UserSummary = {
   id: string;
   name: string;
   email: string;
-  role: "MANAGER" | "ANALYST";
+  role: AppRole;
   availability: "AVAILABLE" | "BUSY_EXAM" | "UNAVAILABLE";
   availabilityNote: string | null;
 };
 
-export type AnalystOption = DemoUser & {
+export type AnalystOption = UserSummary & {
   activeTaskCount: number;
 };
 
-export async function listDemoUsers(): Promise<DemoUser[]> {
+export type LeadershipMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: AppRole;
+  availability: UserSummary["availability"];
+  availabilityNote: string | null;
+};
+
+export async function listLeadershipTeam(): Promise<LeadershipMember[]> {
   return prisma.user.findMany({
-    where: { isActive: true },
+    where: {
+      role: { in: ["DIRECTOR", "MANAGER"] },
+      isActive: true,
+    },
     select: {
       id: true,
       name: true,
@@ -29,10 +42,6 @@ export async function listDemoUsers(): Promise<DemoUser[]> {
     },
     orderBy: [{ role: "asc" }, { name: "asc" }],
   });
-}
-
-export async function listSwitchUsers(): Promise<DemoUser[]> {
-  return listDemoUsers();
 }
 
 export async function listAnalystOptions(): Promise<AnalystOption[]> {
@@ -75,7 +84,7 @@ export type TeamAnalyst = {
   id: string;
   name: string;
   email: string;
-  availability: DemoUser["availability"];
+  availability: UserSummary["availability"];
   availabilityNote: string | null;
   availabilityUpdatedAt: Date | null;
   activeTaskCount: number;

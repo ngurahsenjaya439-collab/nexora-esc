@@ -5,12 +5,17 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/server/db/prisma";
 import { getSession } from "@/lib/session";
+import {
+  isLeadershipRole,
+  isMarketingRole,
+  type AppRole,
+} from "@/lib/roles";
 
 export type CurrentUser = {
   id: string;
   name: string;
   email: string;
-  role: "MANAGER" | "ANALYST";
+  role: AppRole;
   avatarUrl: string | null;
   availability: "AVAILABLE" | "BUSY_EXAM" | "UNAVAILABLE";
   availabilityNote: string | null;
@@ -56,14 +61,15 @@ export async function requireUser(): Promise<CurrentUser> {
   return user;
 }
 
-export async function requireManagerPage(): Promise<CurrentUser> {
+export async function requireLeadershipPage(): Promise<CurrentUser> {
   const user = await requireUser();
-  if (user.role !== "MANAGER") redirect("/dashboard?denied=1");
+  if (!isLeadershipRole(user.role)) redirect("/dashboard?denied=1");
   return user;
 }
 
 export async function requireAnalystPage(): Promise<CurrentUser> {
   const user = await requireUser();
-  if (user.role !== "ANALYST") redirect("/team");
-  return user;
+  if (user.role === "ANALYST") return user;
+  if (isMarketingRole(user.role)) redirect("/research");
+  redirect("/team");
 }

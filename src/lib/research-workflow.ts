@@ -1,6 +1,11 @@
 import type { ResearchStatusValue } from "@/lib/constants";
+import {
+  LEADERSHIP_ROLES,
+  isMarketingRole,
+  type AppRole,
+} from "@/lib/roles";
 
-export type WorkflowRole = "MANAGER" | "ANALYST";
+export type WorkflowRole = AppRole;
 
 export type StatusAction = {
   toStatus: ResearchStatusValue;
@@ -21,7 +26,7 @@ export const STATUS_ACTIONS: Record<ResearchStatusValue, StatusAction[]> = {
       toStatus: "IN_PROGRESS",
       label: "Mulai Pengerjaan",
       description: "Tandai riset mulai dikerjakan.",
-      roles: ["MANAGER", "ANALYST"],
+      roles: [...LEADERSHIP_ROLES, "ANALYST"],
       variant: "accent",
     },
   ],
@@ -30,7 +35,7 @@ export const STATUS_ACTIONS: Record<ResearchStatusValue, StatusAction[]> = {
       toStatus: "TO_DO",
       label: "Kembalikan ke To Do",
       description: "Tandai riset belum siap dikerjakan.",
-      roles: ["MANAGER", "ANALYST"],
+      roles: [...LEADERSHIP_ROLES, "ANALYST"],
       variant: "secondary",
     },
   ],
@@ -39,7 +44,7 @@ export const STATUS_ACTIONS: Record<ResearchStatusValue, StatusAction[]> = {
       toStatus: "IN_PROGRESS",
       label: "Batalkan Review",
       description: "Tarik topik dari antrean review dan lanjutkan pengerjaan.",
-      roles: ["MANAGER"],
+      roles: LEADERSHIP_ROLES,
       variant: "secondary",
     },
   ],
@@ -47,8 +52,8 @@ export const STATUS_ACTIONS: Record<ResearchStatusValue, StatusAction[]> = {
     {
       toStatus: "IN_PROGRESS",
       label: "Mulai Revisi",
-      description: "Mulai mengerjakan perbaikan yang diminta Manager.",
-      roles: ["MANAGER", "ANALYST"],
+      description: "Mulai mengerjakan perbaikan yang diminta pimpinan.",
+      roles: [...LEADERSHIP_ROLES, "ANALYST"],
       variant: "accent",
     },
   ],
@@ -57,7 +62,7 @@ export const STATUS_ACTIONS: Record<ResearchStatusValue, StatusAction[]> = {
       toStatus: "IN_PROGRESS",
       label: "Buka Kembali",
       description: "Buka kembali riset yang sudah selesai untuk ditinjau ulang.",
-      roles: ["MANAGER"],
+      roles: LEADERSHIP_ROLES,
       variant: "secondary",
     },
   ],
@@ -82,6 +87,7 @@ export function getStatusActions(
   isAssigned: boolean,
 ): StatusAction[] {
   if (status === "ARCHIVED") return [];
+  if (isMarketingRole(role)) return [];
 
   return (STATUS_ACTIONS[status] ?? []).filter((action) => {
     if (!action.roles.includes(role)) return false;

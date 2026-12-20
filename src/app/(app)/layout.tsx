@@ -5,11 +5,9 @@ import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { UserMenu } from "@/components/layout/user-menu";
 import { APP_NAME } from "@/lib/constants";
 import { requireUser } from "@/server/auth/session";
-import { listSwitchUsers } from "@/server/services/user.service";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
-  const users = await listSwitchUsers();
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -54,11 +52,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="hidden items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200 sm:inline-flex">
-                <span className="size-1.5 rounded-full bg-amber-500" />
-                Demo mode
-              </span>
-              <UserMenu user={user} users={users} />
+              <UserMenu user={user} />
             </div>
           </div>
 

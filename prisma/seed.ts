@@ -13,6 +13,8 @@ import {
   PrismaClient,
 } from "@prisma/client";
 
+import { hashPassword } from "../src/server/auth/password";
+
 const prisma = new PrismaClient();
 
 type SeedUser = { id: string; name: string };
@@ -28,6 +30,7 @@ type SeedReference = {
 
 type SeedTopic = {
   id: string;
+  createdBy: SeedUser;
   title: string;
   description: string;
   objective: string;
@@ -89,51 +92,83 @@ async function main() {
     {
       key: "fauzan",
       name: "Fauzan Aditya",
+      username: "fauzan",
       email: "fauzan@eastsidecentral.org",
-      role: Role.MANAGER,
+      role: Role.DIRECTOR,
       availability: AvailabilityStatus.AVAILABLE,
-      availabilityNote: "Head of Research",
+      availabilityNote: "Director of Research",
     },
     {
-      key: "nadia",
-      name: "Nadia Prameswari",
-      email: "nadia@eastsidecentral.org",
+      key: "senopathi",
+      name: "Senopathi Barathayuda",
+      username: "senopathi",
+      email: "senopathi@eastsidecentral.org",
+      role: Role.MANAGER,
+      availability: AvailabilityStatus.AVAILABLE,
+      availabilityNote: "Research Manager",
+    },
+    {
+      key: "abimanyu",
+      name: "Abimanyu Hadi",
+      username: "abimanyu",
+      email: "abimanyu@eastsidecentral.org",
       role: Role.ANALYST,
       availability: AvailabilityStatus.AVAILABLE,
       availabilityNote: "Fokus riset ekonomi & pasar",
     },
     {
-      key: "rizky",
-      name: "Rizky Pratama",
-      email: "rizky@eastsidecentral.org",
+      key: "halilatunnisa",
+      name: "Halilatunnisa",
+      username: "halilatunnisa",
+      email: "halilatunnisa@eastsidecentral.org",
       role: Role.ANALYST,
       availability: AvailabilityStatus.BUSY_EXAM,
       availabilityNote: "Ujian akhir semester — respons lebih lambat",
     },
     {
-      key: "salsabila",
-      name: "Salsabila Rahma",
-      email: "salsabila@eastsidecentral.org",
+      key: "maya",
+      name: "Maya Nafiiza",
+      username: "maya",
+      email: "maya@eastsidecentral.org",
       role: Role.ANALYST,
       availability: AvailabilityStatus.AVAILABLE,
-      availabilityNote: "Fokus riset sosial & teknologi",
+      availabilityNote: "Fokus riset sosial, teknologi & lingkungan",
     },
     {
-      key: "bagas",
-      name: "Bagas Nugroho",
-      email: "bagas@eastsidecentral.org",
-      role: Role.ANALYST,
-      availability: AvailabilityStatus.UNAVAILABLE,
-      availabilityNote: "Cuti akademik hingga akhir bulan",
+      key: "marketing",
+      name: "Divisi Marketing ESC",
+      username: "marketing",
+      email: "marketing@eastsidecentral.org",
+      role: Role.MARKETING,
+      availability: AvailabilityStatus.AVAILABLE,
+      availabilityNote: "Tim Marketing ESC — akses lihat saja",
     },
   ];
 
+  const managerPassword =
+    process.env.SEED_MANAGER_PASSWORD?.trim() || "NexoraManager2026!";
+  const analystPassword =
+    process.env.SEED_ANALYST_PASSWORD?.trim() || "NexoraAnalyst2026!";
+  const marketingPassword =
+    process.env.SEED_MARKETING_PASSWORD?.trim() || "NexoraMarketing2026!";
+  const managerPasswordHash = await hashPassword(managerPassword);
+  const analystPasswordHash = await hashPassword(analystPassword);
+  const marketingPasswordHash = await hashPassword(marketingPassword);
+
   const users = new Map<string, { id: string; name: string }>();
   for (const user of userSeed) {
+    const passwordHash =
+      user.role === Role.DIRECTOR || user.role === Role.MANAGER
+        ? managerPasswordHash
+        : user.role === Role.MARKETING
+          ? marketingPasswordHash
+          : analystPasswordHash;
     const row = await prisma.user.upsert({
       where: { email: user.email },
       update: {
         name: user.name,
+        username: user.username,
+        passwordHash,
         role: user.role,
         availability: user.availability,
         availabilityNote: user.availabilityNote,
@@ -143,7 +178,9 @@ async function main() {
       },
       create: {
         name: user.name,
+        username: user.username,
         email: user.email,
+        passwordHash,
         role: user.role,
         availability: user.availability,
         availabilityNote: user.availabilityNote,
@@ -155,14 +192,16 @@ async function main() {
     users.set(user.key, row);
   }
 
-  const manager = users.get("fauzan")!;
-  const nadia = users.get("nadia")!;
-  const rizky = users.get("rizky")!;
-  const salsabila = users.get("salsabila")!;
+  const director = users.get("fauzan")!;
+  const manager = users.get("senopathi")!;
+  const abimanyu = users.get("abimanyu")!;
+  const halilatunnisa = users.get("halilatunnisa")!;
+  const maya = users.get("maya")!;
 
   const topicSeed: SeedTopic[] = [
     {
       id: "a1000000-0000-4000-8000-000000000001",
+      createdBy: director,
       title: "Peta Daya Beli Gen Z di Kota Bandung",
       description:
         "Riset ini memetakan pola pengeluaran, prioritas konsumsi, dan sensitivitas harga Generasi Z di Kota Bandung. Latar belakangnya adalah pergeseran perilaku belanja dari ritel fisik ke kanal digital serta meningkatnya biaya hidup pascapandemi. Hasil riset akan digunakan untuk menyusun rekomendasi program literasi finansial dan kemitraan dengan pelaku UMKM lokal.",
@@ -174,8 +213,8 @@ async function main() {
       priority: Priority.HIGH,
       startDate: dateOnly(-6),
       deadline: dateOnly(4),
-      primary: nadia,
-      backup: salsabila,
+      primary: abimanyu,
+      backup: halilatunnisa,
       categories: ["ekonomi-pasar", "sosial-demografi"],
       references: [
         {
@@ -198,6 +237,7 @@ async function main() {
     },
     {
       id: "a1000000-0000-4000-8000-000000000002",
+      createdBy: director,
       title: "Dampak Subsidi Energi terhadap Ketahanan UMKM",
       description:
         "Kajian ini mengevaluasi bagaimana perubahan kebijakan subsidi energi memengaruhi struktur biaya operasional UMKM padat energi, khususnya sektor makanan, tekstil, dan logistik. Riset mencakup simulasi kenaikan biaya, wawancara pemilik usaha, dan perbandingan dengan daerah lain yang menerapkan kebijakan serupa.",
@@ -209,8 +249,8 @@ async function main() {
       priority: Priority.URGENT,
       startDate: dateOnly(-14),
       deadline: dateOnly(1),
-      primary: rizky,
-      backup: nadia,
+      primary: maya,
+      backup: abimanyu,
       categories: ["kebijakan-publik", "ekonomi-pasar"],
       references: [
         {
@@ -241,6 +281,7 @@ async function main() {
     },
     {
       id: "a1000000-0000-4000-8000-000000000003",
+      createdBy: manager,
       title: "Tren Adopsi AI Generatif di Sektor Pendidikan",
       description:
         "Riset eksploratif tentang adopsi alat AI generatif oleh guru dan mahasiswa di Jawa Barat. Fokusnya meliputi pola penggunaan, persepsi risiko akademik, kesenjangan akses, dan kesiapan kebijakan kampus. Pendekatan yang digunakan adalah survei daring dan wawancara mendalam dengan 12 informan.",
@@ -252,8 +293,8 @@ async function main() {
       priority: Priority.MEDIUM,
       startDate: dateOnly(2),
       deadline: dateOnly(16),
-      primary: salsabila,
-      backup: rizky,
+      primary: halilatunnisa,
+      backup: maya,
       categories: ["teknologi-digital", "sosial-demografi"],
       references: [
         {
@@ -268,6 +309,7 @@ async function main() {
     },
     {
       id: "a1000000-0000-4000-8000-000000000004",
+      createdBy: director,
       title: "Kerangka Regulasi Data Pribadi di ASEAN",
       description:
         "Studi komparatif kebijakan perlindungan data pribadi di lima negara ASEAN. Riset membandingkan cakupan regulasi, mekanisme penegakan, dan implikasi bagi organisasi riset yang mengelola data lintas negara. Output berupa matriks kepatuhan dan rekomendasi kebijakan internal.",
@@ -280,8 +322,8 @@ async function main() {
       startDate: dateOnly(-32),
       deadline: dateOnly(-4),
       completedAt: at(-3, 15),
-      primary: nadia,
-      backup: rizky,
+      primary: abimanyu,
+      backup: maya,
       categories: ["geopolitik-keamanan", "kebijakan-publik"],
       references: [
         {
@@ -304,6 +346,7 @@ async function main() {
     },
     {
       id: "a1000000-0000-4000-8000-000000000005",
+      createdBy: manager,
       title: "Kesiapan Infrastruktur Hijau Kawasan Industri",
       description:
         "Penilaian kesiapan kawasan industri di Jawa Barat terhadap transisi energi dan standar lingkungan. Riset mencakup pemetaan infrastruktur, wawancara pengelola kawasan, dan analisis celah terhadap target transisi energi nasional.",
@@ -315,8 +358,8 @@ async function main() {
       priority: Priority.HIGH,
       startDate: dateOnly(-12),
       deadline: dateOnly(-1),
-      primary: rizky,
-      backup: salsabila,
+      primary: maya,
+      backup: halilatunnisa,
       categories: ["lingkungan-energi", "kebijakan-publik"],
       references: [
         {
@@ -331,6 +374,7 @@ async function main() {
     },
     {
       id: "a1000000-0000-4000-8000-000000000006",
+      createdBy: director,
       title: "Survei Persepsi Publik terhadap Program Makan Bergizi",
       description:
         "Survei persepsi publik terhadap implementasi program makan bergizi di sekolah. Riset akan mengukur tingkat kesadaran, dukungan, dan kekhawatiran orang tua terkait kualitas, anggaran, dan tata kelola program. Metode yang direncanakan adalah survei panel daring dan diskusi kelompok terarah.",
@@ -371,7 +415,7 @@ async function main() {
         priority: topic.priority,
         startDate: topic.startDate,
         deadline: topic.deadline,
-        createdById: manager.id,
+        createdById: topic.createdBy.id,
         backupAnalystId: topic.backup?.id ?? null,
         completedAt: topic.completedAt ?? null,
         archivedAt: null,
@@ -388,7 +432,7 @@ async function main() {
         priority: topic.priority,
         startDate: topic.startDate,
         deadline: topic.deadline,
-        createdById: manager.id,
+        createdById: topic.createdBy.id,
         backupAnalystId: topic.backup?.id ?? null,
         completedAt: topic.completedAt ?? null,
       },
@@ -431,7 +475,7 @@ async function main() {
     await prisma.researchReference.createMany({
       data: topic.references.map((reference) => ({
         topicId: topicRow.id,
-        addedById: topic.primary?.id ?? manager.id,
+        addedById: topic.primary?.id ?? topic.createdBy.id,
         title: reference.title,
         url: reference.url,
         sourceType: reference.sourceType,
@@ -452,7 +496,7 @@ async function main() {
       {
         fromStatus: null,
         toStatus: ResearchStatus.TO_DO,
-        changedById: manager.id,
+        changedById: topic.createdBy.id,
         note: "Topik riset dibuat.",
         createdAt: at(-8, 9),
       },
@@ -494,8 +538,8 @@ async function main() {
       history.push({
         fromStatus: ResearchStatus.IN_REVIEW,
         toStatus: ResearchStatus.DONE,
-        changedById: manager.id,
-        note: "Disetujui oleh Head of Research.",
+        changedById: director.id,
+        note: "Disetujui oleh Director.",
         createdAt: at(-3, 15),
       });
     }
@@ -521,7 +565,7 @@ async function main() {
       departmentId: department.id,
       isDefault: true,
       isActive: true,
-      createdById: manager.id,
+      createdById: director.id,
     },
   });
 
@@ -583,12 +627,12 @@ async function main() {
     });
   }
 
-  await applyChecklist(firstTopicId, 3, nadia.id);
-  await applyChecklist(topicIds.energi, 5, rizky.id);
-  await applyChecklist(topicIds.data, 5, nadia.id);
-  await applyChecklist(topicIds.hijau, 4, rizky.id);
+  await applyChecklist(firstTopicId, 3, abimanyu.id);
+  await applyChecklist(topicIds.energi, 5, maya.id);
+  await applyChecklist(topicIds.data, 5, abimanyu.id);
+  await applyChecklist(topicIds.hijau, 4, maya.id);
 
-  // Data demo Sprint 2: submission, review, dan catatan revisi.
+  // Data contoh Sprint 2: submission, review, dan catatan revisi.
   await prisma.revisionNote.deleteMany({
     where: { topicId: { in: topicSeed.map((topic) => topic.id) } },
   });
@@ -603,7 +647,7 @@ async function main() {
     data: {
       id: "c1000000-0000-4000-8000-000000000001",
       topicId: topicIds.energi,
-      submittedById: rizky.id,
+      submittedById: maya.id,
       version: 1,
       summary:
         "Simulasi biaya menunjukkan kenaikan harga energi 15% menaikkan biaya operasional UMKM makanan sebesar 8,4% dan UMKM logistik sebesar 11,2%. Dampak paling besar dirasakan usaha dengan margin di bawah 12%. Rekomendasi utama: skema kompensasi bertahap, penguatan efisiensi energi, dan pendampingan pembiayaan bagi UMKM padat energi.",
@@ -631,13 +675,13 @@ async function main() {
     data: {
       id: "c1000000-0000-4000-8000-000000000002",
       topicId: topicIds.data,
-      submittedById: nadia.id,
+      submittedById: abimanyu.id,
       version: 1,
       summary:
         "Matriks kepatuhan menunjukkan Indonesia, Malaysia, dan Filipina memiliki rezim perlindungan data yang relatif matang, sementara Laos dan Kamboja masih dalam tahap penguatan regulasi. Rekomendasi internal mencakup pemetaan aliran data lintas negara, penunjukan data protection officer, dan klausul due diligence pada kemitraan riset.",
       status: SubmissionStatus.APPROVED,
       submittedAt: at(-5, 10),
-      reviewedById: manager.id,
+      reviewedById: director.id,
       reviewedAt: at(-3, 15),
       createdAt: at(-5, 10),
       attachments: {
@@ -653,10 +697,10 @@ async function main() {
         create: [
           {
             id: "e1000000-0000-4000-8000-000000000001",
-            reviewerId: manager.id,
+            reviewerId: director.id,
             decision: ReviewDecision.APPROVED,
             summary:
-              "Analisis komparatif solid dan rekomendasi internal dapat langsung ditindaklanjuti. Disetujui untuk dipublikasikan sebagai laporan internal.",
+              "Analisis komparatif solid dan rekomendasi internal dapat langsung ditindaklanjuti. Disetujui Director untuk dipublikasikan sebagai laporan internal.",
             createdAt: at(-3, 15),
           },
         ],
@@ -668,7 +712,7 @@ async function main() {
     data: {
       id: "c1000000-0000-4000-8000-000000000003",
       topicId: topicIds.hijau,
-      submittedById: rizky.id,
+      submittedById: maya.id,
       version: 1,
       summary:
         "Pemetaan awal tiga kawasan industri menunjukkan celah pada penyediaan energi terbarukan, pengelolaan limbah, dan sertifikasi bangunan hijau. Prioritas investasi diusulkan pada modernisasi jaringan dan insentif efisiensi energi. Namun perbandingan antar-kawasan dan sitasi target kebijakan masih perlu diperkuat.",
@@ -737,7 +781,7 @@ async function main() {
         note: "Jelaskan teknik pemilihan informan dan periode wawancara agar temuan dapat direplikasi oleh tim lain.",
         severity: RevisionSeverity.MEDIUM,
         status: RevisionStatus.RESOLVED,
-        resolvedById: rizky.id,
+        resolvedById: maya.id,
         resolvedAt: at(-1, 16),
         createdAt: at(-1, 11),
       },
@@ -752,7 +796,7 @@ async function main() {
     await prisma.auditLog.createMany({
       data: [
         {
-          actorId: manager.id,
+          actorId: director.id,
           action: "RESEARCH_TOPIC_CREATED",
           entityType: "ResearchTopic",
           entityId: firstTopicId,
@@ -764,17 +808,35 @@ async function main() {
           action: "ANALYST_ASSIGNED",
           entityType: "ResearchTopic",
           entityId: firstTopicId,
-          metadata: { analyst: nadia.name, role: "PRIMARY" },
+          metadata: { analyst: abimanyu.name, role: "PRIMARY" },
           createdAt: at(-7, 9),
+        },
+        {
+          actorId: director.id,
+          action: "RESEARCH_REVIEW_APPROVED",
+          entityType: "ResearchTopic",
+          entityId: topicIds.data,
+          metadata: { title: "Kerangka Regulasi Data Pribadi di ASEAN" },
+          createdAt: at(-3, 15),
         },
       ],
     });
   }
 
   console.log("✅ Seed selesai.");
-  console.log(`   Manager : Fauzan Aditya <fauzan@eastsidecentral.org>`);
-  console.log(`   Analyst : Nadia, Rizky, Salsabila, Bagas`);
-  console.log(`   Topik   : ${topicSeed.length} topik riset`);
+  console.log(
+    `   Director : fauzan / fauzan@eastsidecentral.org — password: ${managerPassword}`,
+  );
+  console.log(
+    `   Manager  : senopathi / senopathi@eastsidecentral.org — password: ${managerPassword}`,
+  );
+  console.log(
+    `   Analyst  : abimanyu, halilatunnisa, maya — password: ${analystPassword}`,
+  );
+  console.log(
+    `   Marketing: marketing / marketing@eastsidecentral.org — password: ${marketingPassword}`,
+  );
+  console.log(`   Topik    : ${topicSeed.length} topik riset`);
 }
 
 main()

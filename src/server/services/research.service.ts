@@ -4,6 +4,7 @@ import { Prisma, ResearchStatus } from "@prisma/client";
 
 import { ACTIVE_STATUS_VALUES, RESEARCH_STATUS_VALUES } from "@/lib/constants";
 import { daysUntilDeadline, getTaskDueBucket } from "@/lib/dates";
+import { isLeadershipRole, isMarketingRole } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma";
 import type { ResearchTopicInput } from "@/server/validators/research.schema";
@@ -407,7 +408,11 @@ export async function listMyTasks(
 export async function getWorkflowAttention(user: CurrentUser) {
   const base: Prisma.ResearchTopicWhereInput = { archivedAt: null };
 
-  if (user.role === "MANAGER") {
+  if (isMarketingRole(user.role)) {
+    return { pendingReview: 0, revisionNeeded: 0 };
+  }
+
+  if (isLeadershipRole(user.role)) {
     const [pendingReview, revisionNeeded] = await prisma.$transaction([
       prisma.researchTopic.count({
         where: { ...base, status: "IN_REVIEW" },
@@ -458,6 +463,7 @@ export async function listCategories() {
 }
 
 export async function getDashboardData(user: CurrentUser) {
+  const isMarketing = isMarketingRole(user.role);
   const topics = await prisma.researchTopic.findMany({
     where: { archivedAt: null },
     select: dashboardTopicSelect,
@@ -483,7 +489,7 @@ export async function getDashboardData(user: CurrentUser) {
   );
 
   const myTasks =
-    user.role === "ANALYST"
+    !isMarketing && user.role === "ANALYST"
       ? withDays.filter(
           (topic) =>
             topic.status !== "DONE" &&
@@ -510,30 +516,29 @@ export async function getDashboardData(user: CurrentUser) {
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 5);
 
-  const analysts =
-    user.role === "MANAGER"
-      ? await prisma.user.findMany({
-          where: { role: "ANALYST", isActive: true },
-          select: {
-            id: true,
-            name: true,
-            availability: true,
-            availabilityNote: true,
-            assignments: {
-              where: {
-                isActive: true,
-                role: "PRIMARY",
-                topic: {
-                  archivedAt: null,
-                  status: { notIn: ["DONE", "ARCHIVED"] },
-                },
+  const analysts = !isMarketing && isLeadershipRole(user.role)
+    ? await prisma.user.findMany({
+        where: { role: "ANALYST", isActive: true },
+        select: {
+          id: true,
+          name: true,
+          availability: true,
+          availabilityNote: true,
+          assignments: {
+            where: {
+              isActive: true,
+              role: "PRIMARY",
+              topic: {
+                archivedAt: null,
+                status: { notIn: ["DONE", "ARCHIVED"] },
               },
-              select: { id: true },
             },
+            select: { id: true },
           },
-          orderBy: { name: "asc" },
-        })
-      : [];
+        },
+        orderBy: { name: "asc" },
+      })
+    : [];
 
   return {
     metrics: {
